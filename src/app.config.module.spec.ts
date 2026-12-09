@@ -13,6 +13,7 @@ describe('AppConfigModule', () => {
   const options = jest.mocked(ConfigModule).forRoot.mock.calls[0][0];
   const validate = options?.validate;
   const base = {
+    AUTH_SYSTEM: 'base',
     PORT: '3000',
     ENVIRONMENT: 'QA',
     LOG_MODE: 'log4js',

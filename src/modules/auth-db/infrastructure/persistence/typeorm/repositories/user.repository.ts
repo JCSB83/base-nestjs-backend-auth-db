@@ -6,10 +6,10 @@ import { RepositoryError } from "@/modules/shared/errors/repository.error";
 import { TypeOrmRepository } from "./typeorm.repository";
 import { AUTH_CONNECTION_NAME } from "@/modules/auth-db/auth-db.constants";
 import { IUserRepository } from "@/modules/auth-db/domain/repositories/user.repository.interface";
-import { OptionEntity } from "../entities/option.entity";
 import { IUser } from "@/modules/auth-db/domain/models/user.interface";
 import { OptionRepository } from "./option.repository";
 import { Utils } from "../../../utils/utils";
+import { IProfile } from "@/modules/auth-db/domain/models/profile.interface";
 
 export const USER_REPOSITORY = Symbol('USER_REPOSITORY');
 
@@ -23,80 +23,86 @@ export class UserRepository extends TypeOrmRepository implements IUserRepository
         this.userRepository = dataSource.manager.getRepository(UserEntity);
     }
 
-    async getUserByUserId(userId: string, logId: string): Promise<IUser | undefined> {
+    async getUserByUserId(userId: string, systemId: string, logId: string): Promise<IUser | undefined> {
         Logger.log(`[${logId}] UserRepository.getUserByUserId`);
         try {
             const userEntity = await this.userRepository.findOne({ 
                 where: { 
-                    userId: userId 
-                }, 
-                relations: {
-                    profile: {
-                        profileOptions: true
-                    }
-                }
+                    userId: userId,
+                },
             });
             if (userEntity === null) {
                 return undefined;
             }
-            const options = await this.optionRepository.searchActive(logId);
-            return this.mapToIUser(userEntity, options);
+            return this.mapToIUser(userEntity);
         } catch (error: any) {
             throw new RepositoryError('An error occurred while trying to get the user.', error, logId);
         }
     }
     
-    async getUserByEmailAndPassword(email: string, password: string, logId: string): Promise<IUser | undefined> {
+    async getUserByEmailAndPassword(email: string, password: string, systemId: string, logId: string): Promise<IUser | undefined> {
         Logger.log(`[${logId}] UserRepository.getUserByEmailAndPassword`);
         try {
             const passwordHash = await Utils.createHash(password);
             const userEntity = await this.userRepository.findOne({ 
                 where: { 
                     email: email, 
-                    password: passwordHash 
+                    password: passwordHash,
+                    profiles: {
+                        systemId: systemId,
+                        isActive: true,
+                        options: {
+                            isActive: true
+                        },
+                    },
                 },
                 relations: {
-                    profile: {
-                        profileOptions: true
+                    profiles: {
+                        options: true,
                     }
                 }
             });
             if (userEntity === null) {
                 return undefined;
             }
-            const options = await this.optionRepository.searchActive(logId);
-            return this.mapToIUser(userEntity, options);
+            return this.mapToIUser(userEntity);
         } catch (error: any) {
             throw new RepositoryError('An error occurred while trying to get the user.', error, logId);
         }
     }    
 
-    async getActiveUserByUserId(userId: string, logId: string): Promise<IUser | undefined> {
+    async getActiveUserByUserId(userId: string, systemId: string, logId: string): Promise<IUser | undefined> {
         Logger.log(`[${logId}] UserRepository.getActiveUserByUserId`);
         try {
             const userEntity = await this.userRepository.findOne({ 
                 where: { 
                     userId: userId,
-                    isActive: true
-                }, 
+                    isActive: true,
+                    profiles: {
+                        systemId: systemId,
+                        isActive: true,
+                        options: {
+                            isActive: true
+                        },
+                    },
+                },
                 relations: {
-                    profile: {
-                        profileOptions: true
-                    }
-                }
+                    profiles: {
+                        options: true,
+                    },
+                },
             });
             if (userEntity === null) {
                 return undefined;
             }
-            const options = await this.optionRepository.search(logId);
-            return this.mapToIUser(userEntity, options);
+            return this.mapToIUser(userEntity);
         } catch (error: any) {
             throw new RepositoryError('An error occurred while trying to get the user.', error, logId);
         }
     }
 
-    private mapToIUser(userEntity: UserEntity, options: OptionEntity[]): IUser {
-        const user: IUser = {
+    private mapToIUser(userEntity: UserEntity): IUser {
+        const iUser: IUser = {
             userId: userEntity.userId,
             displayName: userEntity.displayName,
             firstName: userEntity.firstName,
@@ -105,17 +111,31 @@ export class UserRepository extends TypeOrmRepository implements IUserRepository
             phone: userEntity.phone,
             isActive: userEntity.isActive,
             createdAt: userEntity.createdAt,
+            createdBy: userEntity.createdBy,
             updatedAt: userEntity.updatedAt,
-            profileId: userEntity.profileId,
+            updatedBy: userEntity.updatedBy,
+            profiles: new Array<IProfile>(),
             permissions: new Array<string>()
         };
-        for (const profileOption of userEntity.profile?.profileOptions ?? []) {
-            const option = options.find(o => o.optionId === profileOption.optionId && o.isActive);
-            if (!option) {
-                continue;
+        for (const profile of userEntity.profiles ?? []) {
+            const iProfile: IProfile = {
+                profileId: profile.profileId,
+                name: profile.name,
+                description: profile.description,
+                isInternal: profile.isInternal,
+                isActive: profile.isActive,
+                createdAt: profile.createdAt,
+                createdBy: profile.createdBy,
+                updatedAt: profile.updatedAt,
+                updatedBy: profile.updatedBy,
+                protected: profile.protected,
+                systemId: profile.systemId
+            };
+            for (const option of profile.options ?? []) {
+                iUser.permissions.push(option.code);
             }
-            user.permissions.push(option.code);
+            iUser.profiles.push(iProfile);
         }
-        return user;
+        return iUser;
     }
 }

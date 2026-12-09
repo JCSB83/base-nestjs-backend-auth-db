@@ -1,4 +1,8 @@
 jest.mock(
+  '../../infrastructure/persistence/typeorm/repositories/system.repository',
+  () => ({ SYSTEM_REPOSITORY: Symbol('SYSTEM_REPOSITORY') }),
+);
+jest.mock(
   '../../infrastructure/persistence/typeorm/repositories/session.repository',
   () => ({ SESSION_REPOSITORY: Symbol('SESSION_REPOSITORY') }),
 );
@@ -9,7 +13,6 @@ jest.mock(
 import { Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Utils } from '../../infrastructure/utils/utils';
-import type { IUserRepository } from '../../domain/repositories/user.repository.interface';
 import type { ISessionRepository } from '../../domain/repositories/session.repository.inteface';
 import { AuthDbConfig } from '../../auth-db.config';
 import { UseCaseError } from '@/modules/shared/errors/usecase.error';
@@ -19,6 +22,7 @@ import { LoginUseCase } from './login.use-case';
 
 describe('LoginUseCase', () => {
   const config = {
+    systemName: 'base',
     jwtSecret: 'access-secret',
     jwtExpiresIn: 600,
     jwtRefreshSecret: 'refresh-secret',
@@ -32,21 +36,33 @@ describe('LoginUseCase', () => {
     phone: '123',
     isActive: true,
     createdAt: new Date('2026-01-01'),
+    createdBy: undefined,
     updatedAt: undefined,
-    profileId: 'profile',
+    updatedBy: undefined,
+    profiles: [],
     permissions: [],
   };
   let jwt: { sign: jest.Mock; decode: jest.Mock; verify: jest.Mock };
-  let users: jest.Mocked<IUserRepository>;
+  let users: {
+    getUserByUserId: jest.Mock;
+    getUserByEmailAndPassword: jest.Mock;
+    getActiveUserByUserId: jest.Mock;
+  };
   let sessions: jest.Mocked<
     Pick<ISessionRepository, 'saveSessionAndRefreshToken'>
   >;
 
+  let systems: { getSystemByName: jest.Mock };
   let useCase: LoginUseCase;
   beforeEach(() => {
     jest.spyOn(Logger, 'log').mockImplementation(() => undefined);
     jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
     jest.spyOn(Utils, 'generateJti').mockReturnValue('new-jti');
+    systems = {
+      getSystemByName: jest
+        .fn()
+        .mockResolvedValue({ systemId: 'system', isActive: true }),
+    };
     jwt = {
       sign: jest
         .fn()
@@ -71,6 +87,7 @@ describe('LoginUseCase', () => {
     useCase = new LoginUseCase(
       config,
       jwt as unknown as JwtService,
+      systems,
       users,
       sessions as unknown as ISessionRepository,
     );
@@ -83,17 +100,14 @@ describe('LoginUseCase', () => {
     );
     expect(result).toBeInstanceOf(AccessDto);
     expect(result).toEqual({ accessToken: 'access', refreshToken: 'refresh' });
-    // Mock assertions inspect the function without invoking it.
-    // eslint-disable-next-line @typescript-eslint/unbound-method
+
     expect(users.getUserByEmailAndPassword).toHaveBeenCalledWith(
       'test@example.com',
       'password',
+      'system',
       'log',
     );
 
-    // Mock assertions inspect the function without invoking it.
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    expect(Utils.generateJti).toHaveBeenCalledTimes(1);
     expect(jwt.sign).toHaveBeenCalledTimes(2);
     expect(jwt.sign).toHaveBeenNthCalledWith(
       1,
@@ -174,5 +188,38 @@ describe('LoginUseCase', () => {
         'log',
       ),
     ).rejects.toBe(error);
+  });
+
+  it.each([
+    { value: undefined, message: 'System not found' },
+    {
+      value: { systemId: 'system', isActive: false },
+      message: 'System is not active',
+    },
+  ])('rechaza sistema: $message', async ({ value, message }) => {
+    systems.getSystemByName.mockResolvedValue(value);
+    await expect(
+      useCase.execute(
+        { email: 'test@example.com', password: 'password' },
+        'log',
+      ),
+    ).rejects.toMatchObject({ message, level: ErrorLevel.Validation });
+    expect(systems.getSystemByName).toHaveBeenCalledWith('base', 'log');
+    expect(users.getUserByEmailAndPassword).not.toHaveBeenCalled();
+  });
+  it('envuelve errores del repositorio de sistemas', async () => {
+    const error = new Error('system unavailable');
+    systems.getSystemByName.mockRejectedValue(error);
+    await expect(
+      useCase.execute(
+        { email: 'test@example.com', password: 'password' },
+        'log',
+      ),
+    ).rejects.toMatchObject({
+      message: 'Internal server error',
+      level: ErrorLevel.Unknown,
+      innerError: error,
+    });
+    expect(users.getUserByEmailAndPassword).not.toHaveBeenCalled();
   });
 });

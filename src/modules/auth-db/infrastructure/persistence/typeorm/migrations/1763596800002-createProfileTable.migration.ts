@@ -1,6 +1,6 @@
-import { MigrationInterface, QueryRunner, Table, TableUnique } from 'typeorm';
+import { MigrationInterface, QueryRunner, Table, TableForeignKey, TableUnique } from 'typeorm';
 
-export class CreateProfileTableMigration1763596800001 implements MigrationInterface {
+export class CreateProfileTableMigration1763596800002 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.createTable(
       new Table({
@@ -60,6 +60,11 @@ export class CreateProfileTableMigration1763596800001 implements MigrationInterf
             name: 'protected',
             type: 'boolean',
             isNullable: false,
+          },
+          {
+            name: 'system_id',
+            type: 'uuid',
+            isNullable: false,
           }
         ],
         uniques: [
@@ -70,6 +75,15 @@ export class CreateProfileTableMigration1763596800001 implements MigrationInterf
         ]
       }),
     );
+
+    await queryRunner.createForeignKeys('auth_mae_profile', [
+      new TableForeignKey({
+        name: 'auth_mae_profile_system_fk',
+        columnNames: ['system_id'],
+        referencedTableName: 'auth_mae_system',
+        referencedColumnNames: ['system_id'],
+      })
+    ]);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

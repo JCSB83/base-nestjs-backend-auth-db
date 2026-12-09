@@ -1,4 +1,5 @@
-import { Column, Entity, PrimaryColumn } from 'typeorm';
+import { Column, Entity, ManyToMany, PrimaryColumn } from 'typeorm';
+import { ProfileEntity } from './profile.entity';
 
 @Entity({ name: 'auth_sys_option' })
 export class OptionEntity {
@@ -12,4 +13,9 @@ export class OptionEntity {
   description?: string;
   @Column({ name: 'is_active', type: 'boolean', nullable: false })
   isActive!: boolean;
+  @Column({ name: 'system_id', type: 'uuid', nullable: true })
+  systemId!: string;
+
+  @ManyToMany(() => OptionEntity, option => option.profiles)
+  profiles!: ProfileEntity[];
 }

@@ -1,4 +1,8 @@
 jest.mock(
+  '../../infrastructure/persistence/typeorm/repositories/system.repository',
+  () => ({ SYSTEM_REPOSITORY: Symbol('SYSTEM_REPOSITORY') }),
+);
+jest.mock(
   '../../infrastructure/persistence/typeorm/repositories/session.repository',
   () => ({ SESSION_REPOSITORY: Symbol('SESSION_REPOSITORY') }),
 );
@@ -17,6 +21,7 @@ describe('ValidateTokenUseCase', () => {
   let jwt: { verify: jest.Mock };
   let sessions: jest.Mocked<Pick<ISessionRepository, 'getSessionByJTI'>>;
   let users: jest.Mocked<Pick<IUserRepository, 'getActiveUserByUserId'>>;
+  let systems: { getSystemByName: jest.Mock };
   let useCase: ValidateTokenUseCase;
   const session = {
     userId: 'user',
@@ -32,18 +37,24 @@ describe('ValidateTokenUseCase', () => {
     isActive: true,
     createdAt: new Date('2026-01-01'),
     updatedAt: undefined,
-    profileId: 'profile',
+    profiles: [],
     permissions: [],
   };
   beforeEach(() => {
     jest.spyOn(Logger, 'log').mockImplementation(() => undefined);
     jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
+    systems = {
+      getSystemByName: jest
+        .fn()
+        .mockResolvedValue({ systemId: 'system', isActive: true }),
+    };
     jwt = { verify: jest.fn().mockReturnValue({ sub: 'user', jti: 'jti' }) };
     sessions = { getSessionByJTI: jest.fn().mockResolvedValue(session) };
     users = { getActiveUserByUserId: jest.fn().mockResolvedValue(user) };
     useCase = new ValidateTokenUseCase(
-      { jwtSecret: 'secret' } as AuthDbConfig,
+      { system: 'base', jwtSecret: 'secret' } as AuthDbConfig,
       jwt as unknown as JwtService,
+      systems,
       sessions as unknown as ISessionRepository,
       users as unknown as IUserRepository,
     );
@@ -56,7 +67,11 @@ describe('ValidateTokenUseCase', () => {
     });
     expect(jwt.verify).toHaveBeenCalledWith('token', { secret: 'secret' });
     expect(sessions.getSessionByJTI).toHaveBeenCalledWith('jti', 'log');
-    expect(users.getActiveUserByUserId).toHaveBeenCalledWith('user', 'log');
+    expect(users.getActiveUserByUserId).toHaveBeenCalledWith(
+      'user',
+      'system',
+      'log',
+    );
   });
   it('devuelve undefined si no existe sesion', async () => {
     sessions.getSessionByJTI.mockResolvedValue(undefined);
@@ -119,4 +134,31 @@ describe('ValidateTokenUseCase', () => {
         expect(users.getActiveUserByUserId).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    { value: undefined, message: 'System not found' },
+    {
+      value: { systemId: 'system', isActive: false },
+      message: 'System is not active',
+    },
+  ])('rechaza sistema: $message', async ({ value, message }) => {
+    systems.getSystemByName.mockResolvedValue(value);
+    await expect(useCase.execute('token', 'log')).rejects.toMatchObject({
+      message: 'Internal server error',
+      level: ErrorLevel.Unknown,
+      innerError: { message, level: ErrorLevel.Validation },
+    });
+    expect(systems.getSystemByName).toHaveBeenCalledWith('base', 'log');
+    expect(users.getActiveUserByUserId).not.toHaveBeenCalled();
+  });
+  it('envuelve errores del repositorio de sistemas', async () => {
+    const error = new Error('system unavailable');
+    systems.getSystemByName.mockRejectedValue(error);
+    await expect(useCase.execute('token', 'log')).rejects.toMatchObject({
+      message: 'Internal server error',
+      level: ErrorLevel.Unknown,
+      innerError: error,
+    });
+    expect(users.getActiveUserByUserId).not.toHaveBeenCalled();
+  });
 });
