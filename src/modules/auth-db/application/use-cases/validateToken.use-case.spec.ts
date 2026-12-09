@@ -52,7 +52,7 @@ describe('ValidateTokenUseCase', () => {
     sessions = { getSessionByJTI: jest.fn().mockResolvedValue(session) };
     users = { getActiveUserByUserId: jest.fn().mockResolvedValue(user) };
     useCase = new ValidateTokenUseCase(
-      { system: 'base', jwtSecret: 'secret' } as AuthDbConfig,
+      { systemName: 'base', jwtSecret: 'secret' } as AuthDbConfig,
       jwt as unknown as JwtService,
       systems,
       sessions as unknown as ISessionRepository,

@@ -2,7 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { AuthDbConfig, authDbConfigSchema } from './auth-db.config';
 describe('AuthConfig', () => {
   it.each([
-    { property: 'system', key: 'AUTH_SYSTEM', value: 'base' },
+    { property: 'systemName', key: 'AUTH_SYSTEM_NAME', value: 'base' },
     { property: 'databaseHost', key: 'AUTH_DATABASE_HOST', value: 'value' },
     { property: 'databasePort', key: 'AUTH_DATABASE_PORT', value: 123 },
     {
@@ -48,7 +48,7 @@ describe('AuthConfig', () => {
     expect(getOrThrow).toHaveBeenCalledWith(key);
   });
   it.each([
-    { property: 'system', key: 'AUTH_SYSTEM', value: 'base' },
+    { property: 'systemName', key: 'AUTH_SYSTEM_NAME', value: 'base' },
     { property: 'databaseHost', key: 'AUTH_DATABASE_HOST', value: 'value' },
     { property: 'databasePort', key: 'AUTH_DATABASE_PORT', value: 123 },
     {
@@ -96,7 +96,7 @@ describe('AuthConfig', () => {
     expect(() => config[property]).toThrow(error);
   });
   const valid = {
-    AUTH_SYSTEM: 'base',
+    AUTH_SYSTEM_NAME: 'base',
     AUTH_DATABASE_HOST: 'localhost',
     AUTH_DATABASE_PORT: 5432,
     AUTH_DATABASE_USERNAME: 'user',

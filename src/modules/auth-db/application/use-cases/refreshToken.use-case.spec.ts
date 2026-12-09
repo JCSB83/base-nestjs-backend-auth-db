@@ -26,7 +26,7 @@ import { RefreshTokenUseCase } from './refreshToken.use-case';
 
 describe('RefreshTokenUseCase', () => {
   const config = {
-    system: 'base',
+    systemName: 'base',
     jwtSecret: 'access-secret',
     jwtExpiresIn: 600,
     jwtRefreshSecret: 'refresh-secret',

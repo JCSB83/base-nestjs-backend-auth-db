@@ -30,7 +30,9 @@ describe('UserRepository', () => {
     phone: '123',
     isActive: true,
     createdAt: new Date('2026-01-01'),
+    createdBy: 'creator',
     updatedAt: undefined,
+    updatedBy: 'editor',
   };
   let findOne: jest.Mock;
   let hash: jest.SpyInstance;
@@ -42,7 +44,7 @@ describe('UserRepository', () => {
     hash = jest.spyOn(Utils, 'createHash').mockResolvedValue('hashed-password');
     entity = Object.assign(new UserEntity(), publicUser, {
       password: 'private',
-      createdBy: 'private',
+      protected: true,
       profiles: [
         Object.assign(new ProfileEntity(), profile, {
           options: [Object.assign(new OptionEntity(), { code: 'USER_READ' })],
@@ -69,7 +71,7 @@ describe('UserRepository', () => {
       : repo[method]('user', 'system', 'log');
   }
   describe.each(methods)('%s', (method) => {
-    it('mapea perfiles y permisos sin exponer password ni campos internos', async () => {
+    it('mapea auditoria, perfiles y permisos sin exponer password ni campos internos', async () => {
       await expect(invoke(method)).resolves.toEqual({
         ...publicUser,
         profiles: [profile],
