@@ -1,5 +1,6 @@
 import { Expose } from "class-transformer";
 import { IUser } from "../../domain/models/user.interface";
+import { IProfile } from "../../domain/models/profile.interface";
 
 export class UserDto implements IUser {
     @Expose()
@@ -19,9 +20,15 @@ export class UserDto implements IUser {
     @Expose()
     createdAt!: Date;
     @Expose()
+    createdBy!: string | undefined;
+    @Expose()
     updatedAt!: Date | undefined;
     @Expose()
+    updatedBy!: string | undefined;
+    @Expose()
     profileId!: string;
+    @Expose()
+    profiles!: IProfile[];
     @Expose()
     permissions!: string[];
 }

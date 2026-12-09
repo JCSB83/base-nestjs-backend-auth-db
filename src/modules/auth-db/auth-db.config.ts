@@ -15,6 +15,7 @@ export class AuthDbConfig {
     get databaseLogging(): boolean { return this.configService.getOrThrow<boolean>('AUTH_DATABASE_LOGGING'); }
     get databaseMigrationsRun(): boolean { return this.configService.getOrThrow<boolean>('AUTH_DATABASE_MIGRATIONSRUN'); }
     get databaseMaxExecutionTime(): number { return this.configService.getOrThrow<number>('AUTH_DATABASE_MAXEXECUTIONTIME'); }
+    get systemName(): string { return this.configService.getOrThrow<string>('AUTH_SYSTEM_NAME'); }
 
     get jwtSecret(): string { return this.configService.getOrThrow('JWT_SECRET'); }
     get jwtExpiresIn(): number { return this.configService.getOrThrow('JWT_EXPIRESIN'); }
@@ -32,6 +33,7 @@ export const authDbConfigSchema = Joi.object({
     AUTH_DATABASE_LOGGING: Joi.boolean().required(),
     AUTH_DATABASE_MIGRATIONSRUN: Joi.boolean().required(),
     AUTH_DATABASE_MAXEXECUTIONTIME: Joi.number().required(),
+    AUTH_SYSTEM_NAME: Joi.string().required(),
                 
     JWT_SECRET: Joi.string().required(),
     JWT_EXPIRESIN: Joi.number().integer().positive().required(),

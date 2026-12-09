@@ -12,8 +12,11 @@ describe('GetUsertUseCase', () => {
       phone: '123',
       isActive: true,
       createdAt: new Date('2026-01-01'),
+      createdBy: undefined,
       updatedAt: undefined,
+      updatedBy: undefined,
       profileId: 'profile',
+      profiles: [],
       permissions: ['read'],
     };
     const result = useCase.execute(user);
@@ -30,5 +33,10 @@ describe('GetUsertUseCase', () => {
   });
   it('devuelve undefined si no recibe un usuario', () => {
     expect(useCase.execute(undefined)).toBeUndefined();
+  });
+  it('caracteriza que la transformacion actual conserva propiedades no declaradas', () => {
+    // @Expose sin excludeExtraneousValues no constituye una lista de campos permitidos.
+    const result = useCase.execute({ userId: 'user', password: 'sensitive' });
+    expect(result).toHaveProperty('password', 'sensitive');
   });
 });

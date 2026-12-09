@@ -1,5 +1,5 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
-import { ProfileOptionEntity } from './profileOption.entity';
+import { Column, Entity, JoinTable, ManyToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { OptionEntity } from './option.entity';
 
 @Entity({ name: 'auth_mae_profile' })
 export class ProfileEntity {
@@ -15,10 +15,28 @@ export class ProfileEntity {
   isActive!: boolean;
   @Column({ name: 'created_at', type: 'timestamptz', nullable: false })
   createdAt!: Date;
+  @Column({ name: 'created_by', type: 'uuid', nullable: true })
+  createdBy?: string;
   @Column({ name: 'updated_at', type: 'timestamptz', nullable: true })
   updatedAt?: Date;
+  @Column({ name: 'updated_by', type: 'uuid', nullable: true })
+  updatedBy?: string;  
   @Column({ name: 'protected', type: 'boolean', nullable: false })
   protected!: boolean;
-  @OneToMany(() => ProfileOptionEntity, o => o.profile)
-  profileOptions?: ProfileOptionEntity[];
+  @Column({ name: 'system_id', type: 'uuid', nullable: true })
+  systemId!: string;
+
+  @ManyToMany(() => OptionEntity)
+  @JoinTable({
+    name: 'auth_rel_profile_option',
+    joinColumn: {
+      name: 'profile_id',
+      referencedColumnName: 'profileId'
+    },
+    inverseJoinColumn: {
+      name: 'option_id',
+      referencedColumnName: 'optionId'
+    }
+  })
+  options!: Array<OptionEntity>;
 }

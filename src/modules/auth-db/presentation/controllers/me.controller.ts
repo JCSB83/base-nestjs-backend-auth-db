@@ -64,8 +64,28 @@ export class MeController extends CommonController {
             phone: { type: 'string' },
             isActive: { type: 'boolean' },
             createdAt: { type: 'string', format: 'date-time' },
+            createdBy: { type: 'string' },
             updatedAt: { type: 'string', format: 'date-time', nullable: true },
-            profileId: { type: 'string', format: 'uuid' },
+            updatedBy: { type: 'string' },
+            profiles: { 
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  profileId: { type: 'string', format: 'uuid' },
+                  name: { type: 'string' },
+                  description: { type: 'string' },
+                  isInternal: { type: 'boolean' },
+                  isActive: { type: 'boolean' },
+                  createdAt: { type: 'string', format: 'date-time' },
+                  createdBy: { type: 'string' },
+                  updatedAt: { type: 'string', format: 'date-time', nullable: true },
+                  updatedBy: { type: 'string' },
+                  protected: { type: 'boolean' },
+                  systemId: { type: 'string' },
+                }
+              }
+            },
             permissions: { type: 'array', items: { type: 'string' } },
           },
         },

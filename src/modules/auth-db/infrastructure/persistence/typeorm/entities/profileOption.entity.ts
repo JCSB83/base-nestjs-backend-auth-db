@@ -1,17 +1,9 @@
-import { Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
-import { ProfileEntity } from './profile.entity';
+import { Entity, PrimaryColumn } from "typeorm";
 
-@Entity({ name: 'auth_mae_profile_option' })
+@Entity({ name: 'auth_rel_profile_option' })
 export class ProfileOptionEntity {
-    @PrimaryColumn({ name: 'profile_id', type: 'uuid', nullable: false })
+    @PrimaryColumn({ name: 'profile_id', type: 'uuid' })
     profileId!: string;
-    @PrimaryColumn({ name: 'option_id', type: 'int', nullable: false })
+    @PrimaryColumn({ name: 'option_id', type: 'int' })
     optionId!: number;
-
-    @ManyToOne(() => ProfileEntity, profile => profile.profileOptions, { nullable: false })
-    @JoinColumn({
-        name: 'profile_id',
-        referencedColumnName: 'profileId',
-    })
-    profile?: ProfileEntity;
 }

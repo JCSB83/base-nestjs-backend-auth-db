@@ -1,0 +1,63 @@
+import { QueryRunner, Table, TableForeignKey } from 'typeorm';
+import { CreateUserTableMigration1763596800005 } from './1763596800005-createUserTable.migration';
+
+describe('CreateUserTableMigration1763596800005', () => {
+  let createTable: jest.Mock<Promise<void>, [Table]>;
+  let createForeignKeys: jest.Mock<Promise<void>, [string, TableForeignKey[]]>;
+  let createPrimaryKey: jest.Mock;
+  let dropTable: jest.Mock;
+  let runner: QueryRunner;
+  const migration = new CreateUserTableMigration1763596800005();
+  beforeEach(() => {
+    createTable = jest
+      .fn<Promise<void>, [Table]>()
+      .mockResolvedValue(undefined);
+    createForeignKeys = jest
+      .fn<Promise<void>, [string, TableForeignKey[]]>()
+      .mockResolvedValue(undefined);
+    createPrimaryKey = jest.fn().mockResolvedValue(undefined);
+    dropTable = jest.fn().mockResolvedValue(undefined);
+    runner = {
+      createTable,
+      createForeignKeys,
+      createPrimaryKey,
+      dropTable,
+    } as unknown as QueryRunner;
+  });
+  it('crea la tabla con identidad y restricciones de integridad', async () => {
+    await migration.up(runner);
+    expect(createTable).toHaveBeenCalledTimes(1);
+    const table = createTable.mock.calls[0][0];
+    expect(table.name).toBe('auth_mae_user');
+    expect(table.columns).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'user_id',
+          isPrimary: true,
+          type: 'uuid',
+        }),
+      ]),
+    );
+    expect(table.uniques).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ columnNames: ['email'] }),
+      ]),
+    );
+  });
+  it('revierte eliminando la tabla correspondiente', async () => {
+    await migration.down(runner);
+    expect(dropTable).toHaveBeenCalledWith('auth_mae_user');
+  });
+  it('propaga errores de creacion sin continuar con restricciones', async () => {
+    const error = new Error('create failed');
+    createTable.mockRejectedValue(error);
+    await expect(migration.up(runner)).rejects.toBe(error);
+    expect(createForeignKeys).not.toHaveBeenCalled();
+    expect(createPrimaryKey).not.toHaveBeenCalled();
+  });
+  it('propaga errores al revertir', async () => {
+    const error = new Error('drop failed');
+    dropTable.mockRejectedValue(error);
+    await expect(migration.down(runner)).rejects.toBe(error);
+  });
+});

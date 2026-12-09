@@ -1,0 +1,124 @@
+INFORME DE PRUEBAS UNITARIAS � 2026-12-08
+
+Resultado
+455 pruebas ejecutadas: 455 exitosas, 0 fallidas; 59 suites exitosas.
+Estado inicial: 235 pruebas, 226 exitosas, 9 fallidas (fixture sin AUTH_SYSTEM).
+Cobertura: sentencias 99,01%; ramas 97,29%; funciones 99,50%; l�neas 99,10%.
+Umbrales globales originales: 80% en las cuatro m�tricas, conservados.
+Reporte HTML: coverage/lcov-report/index.html.
+
+Alcance y arquitectura
+Se respet� la separaci�n entre casos de uso, contratos de dominio, infraestructura
+TypeORM y presentaci�n NestJS. Se prueban resultados, par�metros, efectos
+secundarios, validaciones, errores y secuencias transaccionales mediante mocks.
+No se modific� producci�n, no se a�adieron dependencias y no se abrieron conexiones
+HTTP, bases de datos u otros servicios. No se eliminaron ni deshabilitaron pruebas.
+Se preservaron las modificaciones y eliminaciones que ya exist�an al iniciar.
+
+Inventario respecto del �rbol de trabajo inicial
+10 archivos nuevos:
+  src/modules/auth-db/infrastructure/persistence/typeorm/migrations/1763596800001-createSystemTable.migration.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/migrations/1763596800002-createProfileTable.migration.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/migrations/1763596800003-createOptionTable.migration.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/migrations/1763596800004-createProfileOptionTable.migration.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/migrations/1763596800005-createUserTable.migration.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/migrations/1763596800006-createUserProfileTable.migration.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/migrations/1763596800007-createSessionTable.migration.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/migrations/1763596800008-createRefreshTokenTable.migration.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/migrations/1763596800009-insertDataTable.migration.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/repositories/system.repository.spec.ts
+
+21 archivos ausentes recuperados del historial y revisados/adaptados:
+  src/app.config.module.spec.ts
+  src/app.config.spec.ts
+  src/main.spec.ts
+  src/modules/auth-db/application/use-cases/deleteExpiredRefreshTokens.use-case.spec.ts
+  src/modules/auth-db/application/use-cases/deletedExpiredSessions.use-case.spec.ts
+  src/modules/auth-db/application/use-cases/getSessions.use-case.spec.ts
+  src/modules/auth-db/application/use-cases/getUser.use-case.spec.ts
+  src/modules/auth-db/application/use-cases/login.use-case.spec.ts
+  src/modules/auth-db/application/use-cases/logout.use-case.spec.ts
+  src/modules/auth-db/application/use-cases/logoutAll.use-case.spec.ts
+  src/modules/auth-db/application/use-cases/refreshToken.use-case.spec.ts
+  src/modules/auth-db/application/use-cases/revokeSession.use-case.spec.ts
+  src/modules/auth-db/application/use-cases/validateToken.use-case.spec.ts
+  src/modules/auth-db/infrastructure/decorators/permissions.decorator.spec.ts
+  src/modules/auth-db/infrastructure/guards/jwt.authguard.spec.ts
+  src/modules/auth-db/infrastructure/guards/permissions.guard.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/repositories/option.repository.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/repositories/refreshToken.repository.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/repositories/session.repository.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/repositories/typeorm.repository.spec.ts
+  src/modules/auth-db/infrastructure/persistence/typeorm/repositories/user.repository.spec.ts
+
+1 archivo existente modificado:
+  src/modules/auth-db/auth-db.config.spec.ts
+  A�ade AUTH_SYSTEM al fixture y comprueba su getter, obligatoriedad y ausencia.
+
+Configuraci�n de cobertura
+jest.config.ts excluye �nicamente contratos, enums, declaraciones, constantes,
+metadatos de entidades sin reglas de negocio, UserDto y AccessDto declarativos,
+y AuthDbConfigModule sin comportamiento. Conserva los DTO con validadores,
+configuraciones con getters/validaci�n, m�dulos con factories o m�todos,
+bootstrap y todas las migraciones. No se excluy� c�digo funcional sin probar.
+
+Validaci�n ejecutada
+- pnpm.cmd test --runInBand: c�digo de salida 0; 455/455.
+- pnpm.cmd test:cov --runInBand: c�digo de salida 0; 455/455 y umbrales cumplidos.
+- pnpm.cmd exec tsc --project tsconfig.spec.json --noEmit --incremental false
+  --moduleResolution bundler --module esnext: c�digo de salida 0.
+- ESLint sobre los 32 archivos de pruebas trabajados: 0 errores y 0 advertencias.
+
+Notas del entorno
+PowerShell bloquea pnpm.ps1; se utiliz� pnpm.cmd con los mismos scripts.
+El tsc con tsconfig.spec.json sin opciones adicionales falla previamente con TS5107:
+moduleResolution=node10 est� obsoleto en TypeScript 6. Se comprob� el tipado con
+resoluci�n bundler/module esnext sin alterar tsconfig ni silenciar diagn�sticos.
+Jest/ts-jest tambi�n compila y valida las pruebas con su configuraci�n existente.
+Node emite la advertencia experimental habitual de --experimental-vm-modules.
+
+Cobertura pendiente
+- AppModule.onModuleInit y sus imports/decorador (app.module.ts, l�neas 1-19):
+  el �nico m�todo escribe un mensaje de inicializaci�n. No se recuper� una prueba
+  trivial dedicada exclusivamente a ese log.
+- MeController.getMe, l�nea 87: catch del armado de la respuesta. El caso de uso
+  se ejecuta fuera del try; sus errores ya est�n verificados como propagaci�n.
+  No se fabricaron fallos del DTO ni setters de Request para alcanzar ese catch.
+- SessionRepository, l�neas 155, 166 y 186: ramas sin EntityManager de los m�todos
+  privados deleteByJTI, create y delete. Todos sus invocadores p�blicos actuales
+  les entregan un manager transaccional. Todas las l�neas y funciones est�n cubiertas.
+- MetricsService, l�neas 41 y 84: fallback a [] cuando existe una m�trica pero falta
+  su registro de etiquetas. El flujo p�blico actual mantiene ambos mapas juntos.
+- Log4jsLoggerService.configure, l�nea 20: retorno defensivo si ya est� configurado;
+  el constructor evita llamar configure en ese estado.
+Los casos de uso, guards y migraciones alcanzan 100% en las cuatro m�tricas.
+
+Defectos e inconsistencias observados (sin cambios de producci�n)
+1. UserRepository.getUserByUserId recibe systemId pero consulta solo userId y no
+   carga perfiles/opciones. RefreshTokenUseCase usa este m�todo: no verifica la
+   pertenencia del usuario al sistema consultado. La prueba caracteriza la consulta.
+2. ValidateTokenUseCase convierte System not found/System is not active (Validation)
+   en Internal server error (Unknown) en el segundo catch. Las pruebas verifican
+   tanto el error exterior como el original.
+3. RefreshTokenUseCase envuelve los errores de verificaci�n JWT como Unknown;
+   ValidateTokenUseCase s� distingue token inv�lido y expirado.
+4. GetUsertUseCase usa plainToInstance sin excludeExtraneousValues. @Expose no
+   elimina propiedades ajenas: una entrada con password conserva password en la
+   salida. Hay prueba de caracterizaci�n. Los repositorios actuales s� omiten ese
+   campo en su mapeo; no se afirma que el endpoint lo filtre por s� mismo.
+5. MeController ejecuta el caso de uso antes del try; sus excepciones no pasan por
+   getHttpException. Esto ya est� caracterizado por las pruebas existentes.
+6. InsertDataTableMigration.down omite borrar UserProfile antes de User y Profile.
+   La migraci�n de UserProfile define claves for�neas sin ON DELETE CASCADE;
+   la reversi�n puede fallar por integridad referencial. Las pruebas unitarias con
+   mocks verifican llamadas y propagaci�n, no validan el motor PostgreSQL.
+
+Recomendaciones
+- Resolver por separado el alcance por sistema y la clasificaci�n de errores JWT.
+- Definir expl�citamente la lista de campos permitidos en las respuestas de usuario.
+- Corregir y validar up/down contra PostgreSQL en una suite de integraci�n aislada;
+  los mocks no prueban rollback real ni restricciones ejecutadas por el motor.
+- Actualizar la resoluci�n de m�dulos del tsconfig de pruebas de forma compatible
+  con Jest y TypeScript 6, sin ignorar la advertencia.
+- Mantener pruebas sobre APIs p�blicas; evitar manipular estado privado para cubrir
+  ramas defensivas actualmente inaccesibles.

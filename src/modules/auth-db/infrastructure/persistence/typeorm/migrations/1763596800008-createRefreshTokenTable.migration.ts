@@ -5,19 +5,19 @@ import {
   TableForeignKey,
 } from 'typeorm';
 
-export class CreateSessionTableMigration1763596800005 implements MigrationInterface {
+export class CreateRefreshTokenTableMigration1763596800008 implements MigrationInterface {
     public async up(queryRunner: QueryRunner): Promise<void> {
         await queryRunner.createTable(
             new Table({
-                name: 'auth_trn_user_session',
+                name: 'auth_trn_user_refresh_token',
                 columns: [
                     {
-                        name: 'session_id',
+                        name: 'refresh_token_id',
                         type: 'uuid',
                         isPrimary: true,
                         isGenerated: true,
                         generationStrategy: 'uuid',
-                        primaryKeyConstraintName: 'auth_session_pk',
+                        primaryKeyConstraintName: 'refresh_token_id_pk',
                     },
                     {
                         name: 'user_id',
@@ -38,7 +38,7 @@ export class CreateSessionTableMigration1763596800005 implements MigrationInterf
                 ],
                 foreignKeys: [
                     new TableForeignKey({
-                        name: 'auth_trn_user_session_user_fk',
+                        name: 'auth_trn_user_refresh_token_user_fk',
                         columnNames: ['user_id'],
                         referencedTableName: 'auth_mae_user',
                         referencedColumnNames: ['user_id'],
@@ -50,6 +50,6 @@ export class CreateSessionTableMigration1763596800005 implements MigrationInterf
     }
 
     public async down(queryRunner: QueryRunner): Promise<void> {
-        await queryRunner.dropTable('auth_trn_user_session');
+        await queryRunner.dropTable('auth_trn_user_refresh_token');
     }
 }

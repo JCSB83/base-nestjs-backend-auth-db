@@ -1,23 +1,26 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { UseCaseError } from '@/modules/shared/errors/usecase.error';
+import { AuthDbConfig } from '../../auth-db.config';
 import { JwtService } from '@nestjs/jwt';
-import { AccessDto } from '../../presentation/dto/access.dto';
-import { LoginDto } from '../../presentation/dto/login.dto';
-import { ErrorLevel } from '@/modules/shared/errors/errorLevel.enum';
+import { SYSTEM_REPOSITORY } from '../../infrastructure/persistence/typeorm/repositories/system.repository';
+import type { ISystemRepository } from '../../domain/repositories/system.repository.interface';
 import { USER_REPOSITORY } from '../../infrastructure/persistence/typeorm/repositories/user.repository';
 import type { IUserRepository } from '../../domain/repositories/user.repository.interface';
-import { Utils } from '../../infrastructure/utils/utils';
-import { AuthDbConfig } from '../../auth-db.config';
-import { ISession } from '../../domain/models/session.interface';
-import { IRefreshToken } from '../../domain/models/refreshToken.interface';
 import { SESSION_REPOSITORY } from '../../infrastructure/persistence/typeorm/repositories/session.repository';
 import type { ISessionRepository } from '../../domain/repositories/session.repository.inteface';
+import { LoginDto } from '../../presentation/dto/login.dto';
+import { AccessDto } from '../../presentation/dto/access.dto';
+import { UseCaseError } from '@/modules/shared/errors/usecase.error';
+import { ISession } from '../../domain/models/session.interface';
+import { IRefreshToken } from '../../domain/models/refreshToken.interface';
+import { ErrorLevel } from '@/modules/shared/errors/errorLevel.enum';
+import { Utils } from '../../infrastructure/utils/utils';
 
 @Injectable()
 export class LoginUseCase {
     constructor(
         private readonly authConfig: AuthDbConfig,
         private readonly jwtService: JwtService,
+        @Inject(SYSTEM_REPOSITORY) private readonly systemRepository: ISystemRepository,
         @Inject(USER_REPOSITORY) private readonly userRepository: IUserRepository,
         @Inject(SESSION_REPOSITORY) private readonly sessionRepository: ISessionRepository
     ) {}
@@ -25,7 +28,14 @@ export class LoginUseCase {
     async execute(loginDto: LoginDto, logId: string): Promise<AccessDto> {
         Logger.log(`[${logId}] LoginUseCase.execute`);
         try {
-            const user = await this.userRepository.getUserByEmailAndPassword(loginDto.email, loginDto.password, logId);
+            const system = await this.systemRepository.getSystemByName(this.authConfig.systemName, logId);
+            if(!system) {
+                throw new UseCaseError('System not found', ErrorLevel.Validation, undefined, logId);
+            }
+            if (!system.isActive) {
+                throw new UseCaseError('System is not active', ErrorLevel.Validation, undefined, logId);
+            }
+            const user = await this.userRepository.getUserByEmailAndPassword(loginDto.email, loginDto.password, system.systemId, logId);
             if(!user) {
                 throw new UseCaseError('User not found', ErrorLevel.Validation, undefined, logId);
             }

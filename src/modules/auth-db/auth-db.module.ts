@@ -37,6 +37,7 @@ import { USER_REPOSITORY, UserRepository } from './infrastructure/persistence/ty
 import { OptionRepository } from './infrastructure/persistence/typeorm/repositories/option.repository';
 import { AuthDbConfigModule } from './auth-db.config.module';
 import { GetUsertUseCase } from './application/use-cases/getUser.use-case';
+import { SYSTEM_REPOSITORY, SystemRepository } from './infrastructure/persistence/typeorm/repositories/system.repository';
 
 @Module({
     imports: [
@@ -102,6 +103,7 @@ import { GetUsertUseCase } from './application/use-cases/getUser.use-case';
         { provide: REFRESHTOKEN_REPOSITORY, useClass: RefreshTokenRepository },
         { provide: SESSION_REPOSITORY, useClass: SessionRepository },
         { provide: USER_REPOSITORY, useClass: UserRepository },
+        { provide: SYSTEM_REPOSITORY, useClass: SystemRepository },
         RefreshTokenRepository,
         OptionRepository
     ],

@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, JoinTable, ManyToMany, PrimaryGeneratedColumn } from 'typeorm';
 import { ProfileEntity } from './profile.entity';
 
 @Entity({ name: 'auth_mae_user' })
@@ -27,14 +27,20 @@ export class UserEntity {
   updatedAt?: Date;
   @Column({ name: 'updated_by', type: 'uuid', nullable: true })
   updatedBy?: string;
-  @Column({ name: 'profile_id', type: 'uuid', nullable: true })
-  profileId!: string;
   @Column({ name: 'protected', type: 'boolean', nullable: false })
   protected!: boolean;
-  @ManyToOne(() => ProfileEntity, { nullable: true })
-  @JoinColumn({
-    name: 'profile_id',
-    referencedColumnName: 'profileId'
+
+  @ManyToMany(() => ProfileEntity)
+  @JoinTable({
+    name: 'auth_rel_user_profile',
+    joinColumn: {
+      name: 'user_id',
+      referencedColumnName: 'userId'
+    },
+    inverseJoinColumn: {
+      name: 'profile_id',
+      referencedColumnName: 'profileId'
+    }
   })
-  profile?: ProfileEntity | null;
+  profiles!: Array<ProfileEntity>;
 }

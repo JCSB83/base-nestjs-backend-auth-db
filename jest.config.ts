@@ -41,7 +41,15 @@ const config: Config = {
     collectCoverageFrom: [
         'src/**/*.ts',
         '!src/**/*.d.ts',
-        '!src/**/*.enum.ts'
+        '!src/**/*.enum.ts',
+        // Declarative contracts and persistence metadata have no business behavior.
+        '!src/**/*.interface.ts',
+        '!src/**/*.inteface.ts',
+        '!src/**/*.entity.ts',
+        '!src/**/*.constants.ts',
+        '!src/modules/auth-db/application/dto/user.dto.ts',
+        '!src/modules/auth-db/presentation/dto/access.dto.ts',
+        '!src/modules/auth-db/auth-db.config.module.ts'
     ],
 
     coverageDirectory: 'coverage',

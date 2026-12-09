@@ -1,122 +1,156 @@
-jest.mock('@nestjs/typeorm', () => ({
-  InjectDataSource: () => () => undefined,
-}));
 import { Logger } from '@nestjs/common';
-import type { DataSource } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { UserRepository } from './user.repository';
 import { OptionRepository } from './option.repository';
+import { UserEntity } from '../entities/user.entity';
+import { ProfileEntity } from '../entities/profile.entity';
+import { OptionEntity } from '../entities/option.entity';
 import { Utils } from '../../../utils/utils';
+
 describe('UserRepository', () => {
-  let findOne: jest.Mock;
-  let search: jest.Mock;
-  let searchActive: jest.Mock;
-  let repo: UserRepository;
-  const user = {
+  const profile = {
+    profileId: 'profile',
+    name: 'reader',
+    description: 'Read access',
+    isInternal: false,
+    isActive: true,
+    createdAt: new Date('2026-01-01'),
+    createdBy: 'creator',
+    updatedAt: undefined,
+    updatedBy: undefined,
+    protected: false,
+    systemId: 'system',
+  };
+  const publicUser = {
     userId: 'user',
-    displayName: 'User',
+    displayName: 'Test',
     firstName: 'Test',
     lastName: 'User',
     email: 'test@example.com',
     phone: '123',
     isActive: true,
     createdAt: new Date('2026-01-01'),
+    createdBy: 'creator',
     updatedAt: undefined,
-    profileId: 'profile',
+    updatedBy: 'editor',
   };
-  beforeEach(() => {
-    findOne = jest.fn().mockResolvedValue({
-      ...user,
-      password: 'hidden',
-      profile: {
-        profileOptions: [{ optionId: 1 }, { optionId: 2 }, { optionId: 3 }],
-      },
-    });
-    const options = [
-      { optionId: 1, code: 'read', isActive: true },
-      { optionId: 2, code: 'write', isActive: false },
-    ];
-    search = jest.fn().mockResolvedValue(options);
-    searchActive = jest.fn().mockResolvedValue(options);
-    repo = new UserRepository(
-      {
-        manager: { getRepository: () => ({ findOne }) },
-      } as unknown as DataSource,
-      { search, searchActive } as unknown as OptionRepository,
-    );
-    jest.spyOn(Utils, 'createHash').mockResolvedValue('hash');
-  });
+  let findOne: jest.Mock;
+  let hash: jest.SpyInstance;
+  let repo: UserRepository;
+  let entity: UserEntity;
   beforeEach(() => {
     jest.spyOn(Logger, 'log').mockImplementation(() => undefined);
     jest.spyOn(Logger, 'error').mockImplementation(() => undefined);
-  });
-  afterEach(() => jest.restoreAllMocks());
-  describe.each([
-    'getUserByUserId',
-    'getActiveUserByUserId',
-    'getUserByEmailAndPassword',
-  ] as const)('%s', (method) => {
-    const call = (repo: UserRepository) =>
-      method === 'getUserByEmailAndPassword'
-        ? repo[method]('email', 'password', 'log')
-        : repo[method]('user', 'log');
-    it('consulta relaciones, filtra permisos y mapea el dominio', async () => {
-      await expect(call(repo)).resolves.toEqual({
-        ...user,
-        permissions: ['read'],
-      });
-      expect(findOne).toHaveBeenCalledWith({
-        where:
-          method === 'getUserByEmailAndPassword'
-            ? { email: 'email', password: 'hash' }
-            : method === 'getActiveUserByUserId'
-              ? { userId: 'user', isActive: true }
-              : { userId: 'user' },
-        relations: { profile: { profileOptions: true } },
-      });
-      expect(
-        method === 'getActiveUserByUserId' ? search : searchActive,
-      ).toHaveBeenCalledWith('log');
-      expect(
-        method === 'getActiveUserByUserId' ? searchActive : search,
-      ).not.toHaveBeenCalled();
+    hash = jest.spyOn(Utils, 'createHash').mockResolvedValue('hashed-password');
+    entity = Object.assign(new UserEntity(), publicUser, {
+      password: 'private',
+      protected: true,
+      profiles: [
+        Object.assign(new ProfileEntity(), profile, {
+          options: [Object.assign(new OptionEntity(), { code: 'USER_READ' })],
+        }),
+      ],
     });
-    it('devuelve undefined sin consultar permisos si no existe usuario', async () => {
-      findOne.mockResolvedValue(null);
-      await expect(call(repo)).resolves.toBeUndefined();
-      expect(search).not.toHaveBeenCalled();
-      expect(searchActive).not.toHaveBeenCalled();
-    });
-    it.each(['query', 'options'])(
-      'conserva causa del error %s',
-      async (stage) => {
-        const error = new Error('db');
-        if (stage === 'query') findOne.mockRejectedValue(error);
-        else {
-          search.mockRejectedValue(error);
-          searchActive.mockRejectedValue(error);
-        }
-        await expect(call(repo)).rejects.toMatchObject({
-          name: 'RepositoryError',
-          innerError: error,
-        });
-      },
+    findOne = jest.fn().mockResolvedValue(entity);
+    repo = new UserRepository(
+      {
+        manager: { getRepository: jest.fn().mockReturnValue({ findOne }) },
+      } as unknown as DataSource,
+      {} as OptionRepository,
     );
   });
-  it.each([undefined, null, {}, { profileOptions: [] }])(
-    'acepta usuarios sin permisos: %j',
-    async (profile: unknown) => {
-      findOne.mockResolvedValue({ ...user, profile });
-      await expect(repo.getUserByUserId('user', 'log')).resolves.toEqual({
-        ...user,
-        permissions: [],
+  afterEach(() => jest.restoreAllMocks());
+  const methods = [
+    'getUserByUserId',
+    'getUserByEmailAndPassword',
+    'getActiveUserByUserId',
+  ] as const;
+  function invoke(method: (typeof methods)[number]) {
+    return method === 'getUserByEmailAndPassword'
+      ? repo[method]('test@example.com', 'password', 'system', 'log')
+      : repo[method]('user', 'system', 'log');
+  }
+  describe.each(methods)('%s', (method) => {
+    it('mapea auditoria, perfiles y permisos sin exponer password ni campos internos', async () => {
+      await expect(invoke(method)).resolves.toEqual({
+        ...publicUser,
+        profiles: [profile],
+        permissions: ['USER_READ'],
       });
+      const scopedProfiles = {
+        systemId: 'system',
+        isActive: true,
+        options: { isActive: true },
+      };
+      if (method === 'getUserByUserId') {
+        // Caracteriza la consulta actual: este metodo no aplica systemId ni carga relaciones.
+        expect(findOne).toHaveBeenCalledWith({ where: { userId: 'user' } });
+      } else {
+        expect(findOne).toHaveBeenCalledWith({
+          where:
+            method === 'getUserByEmailAndPassword'
+              ? {
+                  email: 'test@example.com',
+                  password: 'hashed-password',
+                  profiles: scopedProfiles,
+                }
+              : { userId: 'user', isActive: true, profiles: scopedProfiles },
+          relations: { profiles: { options: true } },
+        });
+      }
+      if (method === 'getUserByEmailAndPassword')
+        expect(hash).toHaveBeenCalledWith('password');
+      else expect(hash).not.toHaveBeenCalled();
+    });
+    it('devuelve undefined para usuario inexistente', async () => {
+      findOne.mockResolvedValue(null);
+      await expect(invoke(method)).resolves.toBeUndefined();
+    });
+    it('envuelve fallos de base de datos', async () => {
+      const error = new Error('database unavailable');
+      findOne.mockRejectedValue(error);
+      await expect(invoke(method)).rejects.toMatchObject({
+        name: 'RepositoryError',
+        innerError: error,
+      });
+    });
+  });
+  it.each([undefined, []])(
+    'acepta relaciones de perfiles ausentes o vacias: %j',
+    async (profiles) => {
+      findOne.mockResolvedValue({ ...entity, profiles });
+      await expect(
+        repo.getUserByUserId('user', 'system', 'log'),
+      ).resolves.toEqual({ ...publicUser, profiles: [], permissions: [] });
     },
   );
-  it('no consulta base de datos si falla el hash', async () => {
-    const error = new Error('hash failed');
-    jest.spyOn(Utils, 'createHash').mockRejectedValue(error);
+  it('combina permisos de varios perfiles y acepta opciones ausentes', async () => {
+    entity.profiles.push(
+      Object.assign(new ProfileEntity(), { ...profile, profileId: 'second' }),
+    );
+    entity.profiles.push(
+      Object.assign(new ProfileEntity(), {
+        ...profile,
+        profileId: 'third',
+        options: [Object.assign(new OptionEntity(), { code: 'USER_WRITE' })],
+      }),
+    );
     await expect(
-      repo.getUserByEmailAndPassword('email', 'password', 'log'),
+      repo.getActiveUserByUserId('user', 'system', 'log'),
+    ).resolves.toMatchObject({
+      profiles: [
+        profile,
+        { ...profile, profileId: 'second' },
+        { ...profile, profileId: 'third' },
+      ],
+      permissions: ['USER_READ', 'USER_WRITE'],
+    });
+  });
+  it('no consulta la base de datos cuando falla el hash', async () => {
+    const error = new Error('hash unavailable');
+    hash.mockRejectedValue(error);
+    await expect(
+      repo.getUserByEmailAndPassword('email', 'password', 'system', 'log'),
     ).rejects.toMatchObject({ name: 'RepositoryError', innerError: error });
     expect(findOne).not.toHaveBeenCalled();
   });

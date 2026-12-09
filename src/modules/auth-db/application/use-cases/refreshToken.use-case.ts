@@ -13,12 +13,15 @@ import { USER_REPOSITORY } from '../../infrastructure/persistence/typeorm/reposi
 import type { IUserRepository } from '../../domain/repositories/user.repository.interface';
 import { SESSION_REPOSITORY } from '../../infrastructure/persistence/typeorm/repositories/session.repository';
 import type { ISessionRepository } from '../../domain/repositories/session.repository.inteface';
+import type { ISystemRepository } from '../../domain/repositories/system.repository.interface';
+import { SYSTEM_REPOSITORY } from '../../infrastructure/persistence/typeorm/repositories/system.repository';
 
 @Injectable()
 export class RefreshTokenUseCase {
     constructor(
         private readonly authConfig: AuthDbConfig,
         private jwtService: JwtService,
+        @Inject(SYSTEM_REPOSITORY) private readonly systemRepository: ISystemRepository,
         @Inject(REFRESHTOKEN_REPOSITORY) private readonly refreshTokenRepository: IRefreshTokenRepository,
         @Inject(USER_REPOSITORY) private readonly userRepository: IUserRepository,
         @Inject(SESSION_REPOSITORY) private readonly sessionRepository: ISessionRepository
@@ -32,12 +35,19 @@ export class RefreshTokenUseCase {
             });
             Logger.log(`[${logId}] json web token verify successful`);
             const decodedRefresh_token = this.jwtService.decode(refresh_token);
+            const system = await this.systemRepository.getSystemByName(this.authConfig.systemName, logId);
+            if(!system) {
+                throw new UseCaseError('System not found', ErrorLevel.Validation, undefined, logId);
+            }
+            if (!system.isActive) {
+                throw new UseCaseError('System is not active', ErrorLevel.Validation, undefined, logId);
+            }
             const refreshToken = await this.refreshTokenRepository.getRefreshTokenByJTI(decodedRefresh_token.jti, logId);
             if (!refreshToken) {
                 throw new UseCaseError('Refresh token not found', ErrorLevel.Validation, undefined, logId);
             }
             Logger.log(`[${logId}] RefreshToken found for userId "${refreshToken.userId}"`);
-            const user = await this.userRepository.getUserByUserId(refreshToken.userId, logId);
+            const user = await this.userRepository.getUserByUserId(refreshToken.userId, system.systemId, logId);
             if (!user) {
                 throw new UseCaseError('User not found', ErrorLevel.Validation, undefined, logId);
             }

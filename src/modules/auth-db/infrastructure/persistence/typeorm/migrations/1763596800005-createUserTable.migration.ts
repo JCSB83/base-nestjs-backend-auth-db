@@ -2,11 +2,10 @@ import {
   MigrationInterface,
   QueryRunner,
   Table,
-  TableForeignKey,
   TableUnique,
 } from 'typeorm';
 
-export class CreateUserTableMigration1763596800003 implements MigrationInterface {
+export class CreateUserTableMigration1763596800005 implements MigrationInterface {
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.createTable(
       new Table({
@@ -82,11 +81,6 @@ export class CreateUserTableMigration1763596800003 implements MigrationInterface
             isNullable: true,
           },          
           {
-            name: 'profile_id',
-            type: 'uuid',
-            isNullable: true,
-          },
-          {
             name: 'protected',
             type: 'boolean',
             isNullable: false,
@@ -100,15 +94,6 @@ export class CreateUserTableMigration1763596800003 implements MigrationInterface
         ]
       }),
     );
-
-    await queryRunner.createForeignKeys('auth_mae_user', [
-      new TableForeignKey({
-        name: 'auth_mae_user_profile_fk',
-        columnNames: ['profile_id'],
-        referencedTableName: 'auth_mae_profile',
-        referencedColumnNames: ['profile_id'],
-      })
-    ]);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
