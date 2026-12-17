@@ -40,6 +40,8 @@ const config: Config = {
 
     collectCoverageFrom: [
         'src/**/*.ts',
+        // Root module only wires imports and logs initialization.
+        '!src/app.module.ts',
         '!src/**/*.d.ts',
         '!src/**/*.enum.ts',
         // Declarative contracts and persistence metadata have no business behavior.

@@ -10,7 +10,7 @@ jest.mock('@nestjs/swagger', () => ({
   ApiOkResponse: () => () => undefined,
   ApiNoContentResponse: () => () => undefined,
 }));
-import { Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { Request } from 'express';
 import { ResponseDto } from '@/modules/shared/dto/response.dto';
 import { UseCaseError } from '@/modules/shared/errors/usecase.error';
@@ -78,6 +78,28 @@ describe('MeController', () => {
     });
     expect(req.logData).toBe(false);
   });
+  it('convierte un error dentro del try y lanza la excepcion HTTP resultante', async () => {
+    const error = new Error('No se pudo actualizar logData');
+    const httpException = new HttpException(
+      'info failed',
+      HttpStatus.INTERNAL_SERVER_ERROR,
+    );
+    const getHttpException = jest
+      .spyOn(controller, 'getHttpException')
+      .mockResolvedValue(httpException);
+    Object.defineProperty(req, 'logData', {
+      set: () => {
+        throw error;
+      },
+    });
+
+    await expect(controller.getMe(req)).rejects.toBe(httpException);
+
+    expect(execute).toHaveBeenCalledWith(req.user);
+    expect(getHttpException).toHaveBeenCalledTimes(1);
+    expect(getHttpException).toHaveBeenCalledWith(error, 'info failed', 'log');
+  });
+
   it.each(['unexpected', 'validation'])(
     'propaga el error %s del caso de uso ejecutado fuera del try',
     async (kind) => {
